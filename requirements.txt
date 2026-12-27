@@ -1,0 +1,11 @@
+requests
+beautifulsoup4
+lxml
+pandas
+scipy
+statsmodels
+plotly==5.24.1
+streamlit==1.37.1
+openpyxl
+reportlab
+pillow
