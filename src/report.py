@@ -8,10 +8,10 @@ from reportlab.graphics.charts.piecharts import Pie
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, Image, PageBreak, Spacer
-from src.brand import MAROON, GOLD, colour, logo
+from src.brand import MAROON, GOLD, colour, logo, CONTACT
 from src.core import LEVELS
 from src import stats
 
@@ -92,7 +92,8 @@ def pdf(title, d, school, year):
     story = [image("shulemetrics_logo.png", 320), Spacer(1, 20), P(school, "Title"), P(f"{title} - {level} {year}", "Title"),
              P(f"{over['Listed']} listed, {over['Graded']} graded, {over['Girls']} girls, {over['Boys']} boys. "
                f"Pass rate {over['Pass rate %']}%. NECTA: {d['score']}."),
-             Spacer(1, 20), image("zanda_logo.png", 90), PageBreak(),
+             Spacer(1, 20), image("zanda_logo.png", 90),
+             Paragraph(CONTACT, ParagraphStyle("contact", alignment=1, fontSize=10)), PageBreak(),
              P("Key findings", "Heading2")] + [P("• " + x) for x in stats.findings(d)]
     story += [PageBreak(), P("Overall performance", "Heading2"),
               Table([[pie("Overall results", res.Result, res.Candidates),
