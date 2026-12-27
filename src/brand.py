@@ -6,6 +6,7 @@ from urllib.parse import quote
 from PIL import Image
 
 MAROON, GOLD, DARK = "#7A1022", "#C9A04E", "#2B2B2E"
+CONTACT = "Email: zandagroupltd@gmail.com  |  Phone: +255 625 780 644"
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 # green = best, red = worst
 COLOURS = {"A": "#1B7F3B", "B": "#7CB342", "C": "#F2C94C", "D": "#F2994A", "E": "#D9452F",
