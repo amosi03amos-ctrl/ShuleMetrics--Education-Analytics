@@ -7,12 +7,13 @@ from reportlab.graphics.charts.legends import Legend
 from reportlab.graphics.charts.piecharts import Pie
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, Image, PageBreak, Spacer
-from src.brand import MAROON, GOLD, colour, logo, CONTACT
+from src.brand import MAROON, GOLD, colour, logo
 from src.core import LEVELS
+from src import brand
 from src import stats
 
 hx = colors.HexColor
@@ -60,9 +61,9 @@ def pie(title, labels, values):
 
 def bars(title, names, series, stacked=False, top=100):
     """series = list of (label, values)."""
-    d, chart = Drawing(770, 260), VerticalBarChart()
+    d, chart = Drawing(535, 260), VerticalBarChart()
     d.add(String(0, 248, title, fontSize=10, fillColor=hx(MAROON)))
-    chart.x, chart.y, chart.width, chart.height = 30, 95, 650, 140
+    chart.x, chart.y, chart.width, chart.height = 60, 95, 405, 140
     chart.data = [list(v) for _, v in series]
     chart.categoryAxis.categoryNames = [n[:22] for n in names]
     chart.categoryAxis.labels.angle, chart.categoryAxis.labels.boxAnchor = 40, "ne"
@@ -76,7 +77,7 @@ def bars(title, names, series, stacked=False, top=100):
         chart.bars[i].fillColor, chart.bars[i].strokeColor = hx(shade), None
     d.add(chart)
     if len(series) > 1:
-        legend(d, [(s, label) for s, (label, _) in zip(shades, series)], 700, 220)
+        legend(d, [(s, label) for s, (label, _) in zip(shades, series)], 485, 220)
     return d
 
 def pdf(title, d, school, year):
@@ -90,14 +91,15 @@ def pdf(title, d, school, year):
     percent = [(x, (100 * subs[x] / subs.n).round(1)) for x in grades]
     total = subs[grades].sum()
     story = [image("shulemetrics_logo.png", 320), Spacer(1, 20), P(school, "Title"), P(f"{title} - {level} {year}", "Title"),
+             Spacer(1, 50), image("zanda_logo.png", 150), Spacer(1, 20),
+             Paragraph(getattr(brand, "CONTACT", ""),
+                       ParagraphStyle("contact", alignment=1, fontSize=15, leading=20)), PageBreak(),
+             P("Key findings", "Heading2"),
              P(f"{over['Listed']} listed, {over['Graded']} graded, {over['Girls']} girls, {over['Boys']} boys. "
-               f"Pass rate {over['Pass rate %']}%. NECTA: {d['score']}."),
-             Spacer(1, 20), image("zanda_logo.png", 90),
-             Paragraph(CONTACT, ParagraphStyle("contact", alignment=1, fontSize=10)), PageBreak(),
-             P("Key findings", "Heading2")] + [P("• " + x) for x in stats.findings(d)]
+               f"Pass rate {over['Pass rate %']}%. NECTA: {d['score']}.")] + [P("• " + x) for x in stats.findings(d)]
     story += [PageBreak(), P("Overall performance", "Heading2"),
-              Table([[pie("Overall results", res.Result, res.Candidates),
-                      pie("All subject grades", grades, [int(total[x]) for x in grades])]]),
+              pie("Overall results", res.Result, res.Candidates),
+              pie("All subject grades", grades, [int(total[x]) for x in grades]),
               bars("Candidates by overall result", res.Result.tolist(), [("Value", res.Candidates)], top=None),
               table(res), PageBreak(), P("Subject analysis", "Heading2"),
               bars("Pass rate by subject (%)", names, [("Value", subs.pass_pct)]),
@@ -109,14 +111,16 @@ def pdf(title, d, school, year):
     sexes = [("F", "Girls"), ("M", "Boys")]
     story.append(pie("Candidates by sex", ["Girls", "Boys"], [over["Girls"], over["Boys"]]))
     keys = LEVELS[level]["results"]
-    story.append(Table([[pie(f"{label}: overall results", keys, [int(v) for v in counts[counts.sex == s][keys].iloc[0]])
-                         if s in set(counts.sex) else P(f"No {label.lower()} candidates.") for s, label in sexes]]))
+    for sex, label in sexes:
+        story.append(pie(f"{label}: overall results", keys, [int(v) for v in counts[counts.sex == sex][keys].iloc[0]])
+                     if sex in set(counts.sex) else P(f"No {label.lower()} candidates."))
     if g.empty:
         story.append(P("No subject was taken by both girls and boys, so there is no subject comparison."))
     else:
         story += [bars("Pass rate: girls and boys (%)", g.subject.tolist(), [("Girls", g.girls_pass_pct), ("Boys", g.boys_pass_pct)]),
                   bars("A and B share: girls and boys (%)", g.subject.tolist(), [("Girls", g.girls_AB_pct), ("Boys", g.boys_AB_pct)]),
-                  table(g[["subject", "girls_n", "boys_n", "girls_pass_pct", "boys_pass_pct", "diff_points", "p_adjusted"]].round(2)),
+                  table(g[["subject", "girls_n", "boys_n", "girls_pass_pct", "boys_pass_pct", "diff_points", "p_adjusted"]].round(2)
+                        .set_axis(["subject", "girls", "boys", "girls %", "boys %", "gap", "p adj."], axis=1)),
                   P("A small p_adjusted suggests a difference unlikely to be chance. It does not explain the cause.")]
     weak = subs.iloc[-1]
     story += [P("Recommendation", "Heading2"),
@@ -125,12 +129,13 @@ def pdf(title, d, school, year):
 
     def page(canvas, doc):
         canvas.setStrokeColor(hx(GOLD))
-        canvas.line(30, 30, 812, 30)
+        canvas.line(30, 42, 565, 42)
         canvas.setFont("Helvetica", 8)
-        canvas.drawString(30, 18, "ShuleMetrics | A ZANDA GROUP product")
-        canvas.drawRightString(812, 18, f"Page {doc.page}")
+        canvas.drawString(30, 30, "ShuleMetrics | A ZANDA GROUP product")
+        canvas.drawRightString(565, 30, f"Page {doc.page}")
+        canvas.drawString(30, 18, getattr(brand, "CONTACT", ""))
 
     buf = BytesIO()
-    SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=30, rightMargin=30, topMargin=28,
-                      bottomMargin=40).build(story, onFirstPage=page, onLaterPages=page)
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=30, rightMargin=30, topMargin=28,
+                      bottomMargin=52).build(story, onFirstPage=page, onLaterPages=page)
     return buf.getvalue()
