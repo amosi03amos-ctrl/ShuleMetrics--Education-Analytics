@@ -32,7 +32,7 @@ def footer():
     st.divider()
     left, right = st.columns([1, 5])
     left.image(brand.logo("zanda_logo.png"), width=110)
-    right.caption("ShuleMetrics is a product of ZANDA GROUP. Data source: NECTA. Not affiliated with NECTA.")
+    right.caption("ShuleMetrics is a product of ZANDA GROUP." \n "Data source: NECTA." \n "Not affiliated with NECTA.")
     right.markdown(f"**Contact us:** {brand.CONTACT}")
 
 if "query" not in st.session_state:
