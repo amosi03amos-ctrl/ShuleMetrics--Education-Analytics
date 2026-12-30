@@ -31,7 +31,7 @@ Girls|Wasichana
 Boys|Wavulana
 Pass rate %|Ufaulu %
 Turning NECTA results into clear school insights|Matokeo ya NECTA kuwa taarifa wazi za shule
-Choose an examination level, enter a school centre number and get charts, subject and gender analysis, and downloadable reports. Free, with no account.|Chagua ngazi ya mtihani na shule upate chati, uchambuzi wa masomo na jinsia, na ripoti za kupakua. Ni bure, bila akaunti.
+Choose an examination level, then find your school by its name or centre number. Get charts, subject and gender analysis, and reports in English or Kiswahili. Free, with no account.|Chagua ngazi ya mtihani, kisha tafuta shule kwa jina au namba ya kituo. Pata chati, uchambuzi wa masomo na jinsia, na ripoti kwa Kiingereza au Kiswahili. Ni bure, bila akaunti.
 ShuleMetrics is a product of ZANDA GROUP.  \nData source: NECTA.  \nNot affiliated with NECTA.|ShuleMetrics ni huduma ya ZANDA GROUP.  \nChanzo cha takwimu: NECTA.  \nHaina uhusiano rasmi na NECTA.
 **Contact us:** {}|**Wasiliana nasi:** {}
 Choose a school or enter its centre number first.|Kwanza chagua shule au andika namba ya kituo.
