@@ -8,7 +8,11 @@ st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide")
 st.markdown(brand.css(), unsafe_allow_html=True)
 st.markdown("""<style>.hero, .logobox {background:#fff !important; color:#2B2B2E !important; color-scheme:only light;
 border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.15);} .hero div {color:#2B2B2E;}
-.logobox {display:inline-block; padding:8px;}</style>""", unsafe_allow_html=True)
+.logobox {display:inline-block; padding:8px;}
+.block-container {background:transparent !important;}
+div[data-testid="stMetric"] {background:rgba(201,160,78,.16) !important;}
+button[data-baseweb="tab"][aria-selected="true"] {color:#C9A04E !important;}
+div[data-baseweb="tab-highlight"] {background:#C9A04E !important;}</style>""", unsafe_allow_html=True)
 st.markdown(f"""<div class="hero"><img src="{brand.uri(brand.logo('shulemetrics_logo.png'))}">
 <h3>Turning NECTA results into clear school insights</h3>
 <div>Choose an examination level, enter a school centre number and get charts, subject and gender
