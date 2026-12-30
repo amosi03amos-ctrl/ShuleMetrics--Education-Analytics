@@ -2,10 +2,13 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from src.core import LEVELS, fetch, parse, primary, years_available
-from src import brand, charts, report, stats
+from src import brand, charts, finder, report, stats
 
 st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide")
 st.markdown(brand.css(), unsafe_allow_html=True)
+st.markdown("""<style>.hero, .logobox {background:#fff !important; color:#2B2B2E !important; color-scheme:only light;
+border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.15);} .hero div {color:#2B2B2E;}
+.logobox {display:inline-block; padding:8px;}</style>""", unsafe_allow_html=True)
 st.markdown(f"""<div class="hero"><img src="{brand.uri(brand.logo('shulemetrics_logo.png'))}">
 <h3>Turning NECTA results into clear school insights</h3>
 <div>Choose an examination level, enter a school centre number and get charts, subject and gender
@@ -22,20 +25,57 @@ def load(level, centre, year):
 def show(fig, where=st):
     where.plotly_chart(fig, use_container_width=True)
 
-a, b = st.columns(2)
-level = a.selectbox("Examination level", list(LEVELS))
-centre = b.text_input("Centre number", placeholder="PS1106018" if primary(level) else "S0101")
+@st.cache_data(ttl=86400, show_spinner="Loading the school list...")
+def listing(url):
+    return finder.read(url)
+
+@st.cache_data(ttl=86400, show_spinner="Looking for the school list...")
+def first_list(level):
+    for y in LEVELS[level]["years"]:
+        try:
+            return finder.start(level, y)
+        except ValueError:
+            pass
+    raise ValueError("NECTA's school list could not be reached")
+
+level = st.selectbox("Examination level", list(LEVELS))
+mode = st.radio("Search by", ["School name", "Centre number"], horizontal=True)
+centre = ""
+if mode == "Centre number":
+    centre = st.text_input("Centre number", placeholder="PS1106018" if primary(level) else "S0101")
+else:
+    try:
+        schools, areas = listing(first_list(level))
+        for step, label in enumerate(["Region", "District"]):
+            if schools or not areas:
+                break
+            pick = st.selectbox(label, list(areas), index=None, placeholder=f"Choose a {label.lower()}",
+                                key=f"{level}{step}")
+            if not pick:
+                areas = {}
+                break
+            schools, areas = listing(areas[pick])
+        if schools:
+            name = st.selectbox("School name (type to search)", sorted(schools), index=None,
+                                placeholder="Start typing the school name", key=f"{level}school")
+            centre = schools.get(name, "")
+    except Exception as error:
+        st.warning(f"School names are unavailable right now ({error}). Use the centre number.")
 if st.button("Analyse"):
-    st.session_state.query = (level, centre.strip().upper())
+    if centre.strip():
+        st.session_state.query = (level, centre.strip().upper())
+    else:
+        st.info("Choose a school or enter its centre number first.")
 
 def footer():
     st.divider()
     left, right = st.columns([1, 5])
-    left.image(brand.logo("zanda_logo.png"), width=110)
+    left.markdown(f'<div class="logobox"><img width="100" src="{brand.uri(brand.logo("zanda_logo.png"))}"></div>',
+                  unsafe_allow_html=True)
     right.caption("ShuleMetrics is a product of ZANDA GROUP.  \n"
                   "Data source: NECTA.  \n"
                   "Not affiliated with NECTA.")
-    right.markdown(f"**Contact us:** {brand.CONTACT}")
+    right.markdown(f"**Contact us:** {getattr(brand, 'CONTACT', '')}")
 
 if "query" not in st.session_state:
     footer()
