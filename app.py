@@ -3,9 +3,12 @@ import plotly.express as px
 import streamlit as st
 from src.core import LEVELS, fetch, parse, primary, years_available
 from src import brand, charts, finder, report, stats
+from src.lang import LANG, tr, trdf, trfig
 
 st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide")
 st.markdown(brand.css(), unsafe_allow_html=True)
+language = st.radio("Language / Lugha", ["English", "Kiswahili"], horizontal=True)
+LANG.set("sw" if language == "Kiswahili" else "en")
 st.markdown("""<style>.hero, .logobox {background:#fff !important; color:#2B2B2E !important; color-scheme:only light;
 border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.15);} .hero div {color:#2B2B2E;}
 .logobox {display:inline-block; padding:8px;}
@@ -14,9 +17,8 @@ div[data-testid="stMetric"] {background:rgba(201,160,78,.16) !important;}
 button[data-baseweb="tab"][aria-selected="true"] {color:#C9A04E !important;}
 div[data-baseweb="tab-highlight"] {background:#C9A04E !important;}</style>""", unsafe_allow_html=True)
 st.markdown(f"""<div class="hero"><img src="{brand.uri(brand.logo('shulemetrics_logo.png'))}">
-<h3>Turning NECTA results into clear school insights</h3>
-<div>Choose an examination level, enter a school centre number and get charts, subject and gender
-analysis, and downloadable reports. Free, with no account.</div></div>""", unsafe_allow_html=True)
+<h3>{tr('Turning NECTA results into clear school insights')}</h3>
+<div>{tr("Choose an examination level, enter a school centre number and get charts, subject and gender analysis, and downloadable reports. Free, with no account.")}</div></div>""", unsafe_allow_html=True)
 
 @st.cache_data(ttl=3600, show_spinner="Checking NECTA for available years...")
 def available(level, centre):
@@ -27,6 +29,7 @@ def load(level, centre, year):
     return parse(level, fetch(level, centre, year))
 
 def show(fig, where=st):
+    fig = trfig(fig)
     fig.update_layout(dragmode=False)
     fig.update_xaxes(fixedrange=True)
     fig.update_yaxes(fixedrange=True)
@@ -46,44 +49,42 @@ def first_list(level):
             pass
     raise ValueError("NECTA's school list could not be reached")
 
-level = st.selectbox("Examination level", list(LEVELS))
-mode = st.radio("Search by", ["School name", "Centre number"], horizontal=True)
+level = st.selectbox(tr("Examination level"), list(LEVELS))
+mode = st.radio(tr("Search by"), ["School name", "Centre number"], horizontal=True, format_func=tr)
 centre = ""
 if mode == "Centre number":
-    centre = st.text_input("Centre number", placeholder="PS1106018" if primary(level) else "S0101")
+    centre = st.text_input(tr("Centre number"), placeholder="PS1106018" if primary(level) else "S0101")
 else:
     try:
         schools, areas = listing(first_list(level))
         for step, label in enumerate(["Region", "District"]):
             if schools or not areas:
                 break
-            pick = st.selectbox(label, list(areas), index=None, placeholder=f"Choose a {label.lower()}",
+            pick = st.selectbox(tr(label), list(areas), index=None, placeholder=tr(f"Choose a {label.lower()}"),
                                 key=f"{level}{step}")
             if not pick:
                 areas = {}
                 break
             schools, areas = listing(areas[pick])
         if schools:
-            name = st.selectbox("School name (type to search)", sorted(schools), index=None,
-                                placeholder="Start typing the school name", key=f"{level}school")
+            name = st.selectbox(tr("School name (type to search)"), sorted(schools), index=None,
+                                placeholder=tr("Start typing the school name"), key=f"{level}school")
             centre = schools.get(name, "")
     except Exception as error:
-        st.warning(f"School names are unavailable right now ({error}). Use the centre number.")
-if st.button("Analyse"):
+        st.warning(tr(f"School names are unavailable right now ({error}). Use the centre number."))
+if st.button(tr("Analyse")):
     if centre.strip():
         st.session_state.query = (level, centre.strip().upper())
     else:
-        st.info("Choose a school or enter its centre number first.")
+        st.info(tr("Choose a school or enter its centre number first."))
 
 def footer():
     st.divider()
     left, right = st.columns([1, 5])
     left.markdown(f'<div class="logobox"><img width="100" src="{brand.uri(brand.logo("zanda_logo.png"))}"></div>',
                   unsafe_allow_html=True)
-    right.caption("ShuleMetrics is a product of ZANDA GROUP.  \n"
-                  "Data source: NECTA.  \n"
-                  "Not affiliated with NECTA.")
-    right.markdown(f"**Contact us:** {getattr(brand, 'CONTACT', '')}")
+    right.caption(tr("ShuleMetrics is a product of ZANDA GROUP.  \nData source: NECTA.  \nNot affiliated with NECTA."))
+    right.markdown(tr(f"**Contact us:** {getattr(brand, 'CONTACT', '')}"))
 
 if "query" not in st.session_state:
     footer()
@@ -91,34 +92,34 @@ if "query" not in st.session_state:
 level, centre = st.session_state.query
 try:
     years = available(level, centre)
-    year = st.selectbox("Results year", years)
+    year = st.selectbox(tr("Results year"), years)
     d = load(level, centre, year)
     subs = stats.subject_table(d)
     if subs.empty:
         raise ValueError("No subject grades found")
 except Exception as error:
-    st.error(f"Could not load results: {error}")
+    st.error(tr(f"Could not load results: {error}"))
     st.stop()
 
 st.header(d["school"])
 problems, notes = stats.validate(d)
 for text in problems:
-    st.warning("Does not match NECTA: " + text)
+    st.warning(tr("Does not match NECTA: ") + " " + text)
 if not problems and d["official"]:
-    st.success("Overall results match NECTA's summary.")
+    st.success(tr("Overall results match NECTA's summary."))
 for text in notes:
-    st.caption(text)
+    st.caption(tr(text))
 
 over, res, gender = stats.overview(d), stats.results(d), stats.gender_subjects(d)
 counts, pct = stats.by_sex(d)
 grades = LEVELS[level]["grades"]
 for col, key in zip(st.columns(5), ["Listed", "Graded", "Girls", "Boys", "Pass rate %"]):
-    col.metric(key, over[key])
+    col.metric(tr(key), over[key])
 
-section = st.radio("Section", ["Highlights", "General", "Subjects", "Gender", "History", "Candidates", "Reports"], horizontal=True)
+section = st.radio(tr("Section"), ["Highlights", "General", "Subjects", "Gender", "History", "Candidates", "Reports"], horizontal=True, format_func=tr)
 if section == "Highlights":
     for text in stats.findings(d):
-        st.markdown("- " + text)
+        st.markdown("- " + tr(text))
     l, r = st.columns(2)
     show(charts.donut(res.Result, res.Candidates, "Overall results"), l)
     show(charts.donut(grades, subs[grades].sum().values, "All subject grades"), r)
@@ -126,8 +127,8 @@ if section == "General":
     show(charts.style(px.bar(res, x="Result", y="Candidates", color="Result", text="Candidates",
                              color_discrete_map=brand.COLOURS, title="Candidates by overall result")))
     show(charts.style(px.funnel(res, x="Candidates", y="Result", title="Results from best to worst")))
-    st.dataframe(res, hide_index=True)
-    st.caption(f"Pass means: {', '.join(LEVELS[level]['passing'])}. NECTA: {d['score']}")
+    st.dataframe(trdf(res), hide_index=True)
+    st.caption(tr(f"Pass means: {', '.join(LEVELS[level]['passing'])}. NECTA: {d['score']}"))
 if section == "Subjects":
     show(charts.ranking(subs, "pass_pct", "Subject ranking by pass rate (%)"))
     show(charts.ranking(subs, "A_B_pct", "Share of A and B grades (%)", brand.GOLD))
@@ -135,10 +136,10 @@ if section == "Subjects":
     show(charts.heatmap(subs, level))
     for grade in ["A", "B", grades[-1]]:
         show(charts.ranking(subs, grade, f"Number of {grade} grades by subject", brand.COLOURS[grade]))
-    chosen = st.selectbox("Look at one subject", subs.subject)
+    chosen = st.selectbox(tr("Look at one subject"), subs.subject)
     row = subs[subs.subject == chosen].iloc[0]
     show(charts.donut(grades, [row[x] for x in grades], f"{chosen}: grades"))
-    st.dataframe(subs, hide_index=True)
+    st.dataframe(trdf(subs), hide_index=True)
 if section == "Gender":
     l, r = st.columns(2)
     show(charts.donut(["Girls", "Boys"], [over["Girls"], over["Boys"]], "Candidates by sex"), l)
@@ -149,17 +150,17 @@ if section == "Gender":
         if not row.empty:
             show(charts.donut(keys, row[keys].iloc[0].values, f"{label}: overall results"), col)
     if gender.empty:
-        st.info("Subject comparison needs both girls and boys.")
+        st.info(tr("Subject comparison needs both girls and boys."))
     else:
         show(charts.versus(gender, "pass_pct", "Pass rate by subject: girls and boys"))
         show(charts.versus(gender, "AB_pct", "A and B share: girls and boys"))
         show(charts.gap(gender))
-        st.dataframe(gender, hide_index=True)
-        st.caption("A small p_adjusted suggests a difference unlikely to be chance. It does not explain the cause.")
+        st.dataframe(trdf(gender), hide_index=True)
+        st.caption(tr("A small p_adjusted suggests a difference unlikely to be chance. It does not explain the cause."))
 if section == "History":
     if len(years) < 2:
-        st.info("NECTA has only one year for this school here.")
-    elif st.button("Compare years"):
+        st.info(tr("NECTA has only one year for this school here."))
+    elif st.button(tr("Compare years")):
         history, per_subject, mix = [], [], []
         for y in sorted(years):
             try:
@@ -170,11 +171,11 @@ if section == "History":
                 per_subject.append(stats.subject_table(h).assign(Year=str(y)))
                 mix.append(stats.results(h).assign(Year=str(y)))
             except Exception as error:
-                st.caption(f"{y} left out: {error}")
+                st.caption(tr(f"{y} left out: {error}"))
         if history:
             history = pd.DataFrame(history)
             history["Change (points)"] = history["Pass rate %"].diff().round(1)
-            st.dataframe(history, hide_index=True)
+            st.dataframe(trdf(history), hide_index=True)
             show(charts.style(px.line(history, x="Year", y="Pass rate %", markers=True, title="Pass rate by year")))
             show(charts.style(px.bar(pd.concat(mix), x="Year", y="Percent", color="Result",
                                      color_discrete_map=brand.COLOURS, title="Result mix by year (%)")))
@@ -183,7 +184,7 @@ if section == "History":
 if section == "Candidates":
     points = d["candidates"].dropna(subset=["points"])
     if points.empty:
-        st.info("This level has no points; see the General tab.")
+        st.info(tr("This level has no points; see the General tab."))
     else:
         show(charts.style(px.histogram(points, x="points", title="Aggregate points (lower is better)")))
 if section == "Reports":
@@ -193,11 +194,12 @@ if section == "Reports":
     if not gender.empty:
         sheets["Gender subjects"] = gender
     name = f"ShuleMetrics_{level}_{centre}_{year}"
-    if st.button("Prepare reports"):
+    name += "_" + LANG.get()
+    if st.button(tr("Prepare reports")):
         st.session_state.files = (name, report.excel(sheets),
-                                  report.pdf("ShuleMetrics report", d, d["school"], year))
+                                  report.pdf("ShuleMetrics report", d, d["school"], year, LANG.get()))
     files = st.session_state.get("files")
     if files and files[0] == name:
-        st.download_button("Download Excel report", files[1], name + ".xlsx")
-        st.download_button("Download PDF report", files[2], name + ".pdf", "application/pdf")
+        st.download_button(tr("Download Excel report"), files[1], name + ".xlsx")
+        st.download_button(tr("Download PDF report"), files[2], name + ".pdf", "application/pdf")
 footer()
