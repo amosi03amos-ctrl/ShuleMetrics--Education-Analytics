@@ -2,13 +2,21 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from src.core import LEVELS, fetch, parse, primary, years_available
-from src import brand, charts, finder, report, stats
+from src import brand, charts, finder, report, stats, theme
 from src.lang import LANG, tr, trdf, trfig
 
-st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide")
-st.markdown(brand.css(), unsafe_allow_html=True)
-language = st.radio("Language / Lugha", ["English", "Kiswahili"], horizontal=True)
+st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide", initial_sidebar_state="auto")
+st.markdown(theme.css(), unsafe_allow_html=True)
+ICONS = {"Highlights": "⭐", "General": "📊", "Subjects": "📚", "Gender": "👥", "History": "📈",
+         "Candidates": "🎓", "Reports": "📄"}
+language = st.sidebar.radio("Language / Lugha", ["English", "Kiswahili"])
 LANG.set("sw" if language == "Kiswahili" else "en")
+section = st.sidebar.radio(tr("Section"), list(ICONS), format_func=lambda x: f"{ICONS[x]}  {tr(x)}")
+if st.session_state.setdefault("choice", (language, section)) != (language, section):
+    st.session_state.choice = (language, section)
+    st.session_state.taps = st.session_state.get("taps", 0) + 1
+with st.sidebar:
+    theme.close_sidebar(st.session_state.get("taps", 0))
 st.markdown("""<style>.hero, .logobox {background:#fff !important; color:#2B2B2E !important; color-scheme:only light;
 border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.15);} .hero div {color:#2B2B2E;}
 .logobox {display:inline-block; padding:8px;}
@@ -18,7 +26,7 @@ button[data-baseweb="tab"][aria-selected="true"] {color:#C9A04E !important;}
 div[data-baseweb="tab-highlight"] {background:#C9A04E !important;}</style>""", unsafe_allow_html=True)
 st.markdown(f"""<div class="hero"><img src="{brand.uri(brand.logo('shulemetrics_logo.png'))}">
 <h3>{tr('Turning NECTA results into clear school insights')}</h3>
-<div>{tr("Choose an examination level, enter a school centre number and get charts, subject and gender analysis, and downloadable reports. Free, with no account.")}</div></div>""", unsafe_allow_html=True)
+<div>{tr("Choose an examination level, then find your school by its name or centre number. Get charts, subject and gender analysis, and reports in English or Kiswahili. Free, with no account.")}</div></div>""", unsafe_allow_html=True)
 
 @st.cache_data(ttl=3600, show_spinner="Checking NECTA for available years...")
 def available(level, centre):
@@ -116,7 +124,7 @@ grades = LEVELS[level]["grades"]
 for col, key in zip(st.columns(5), ["Listed", "Graded", "Girls", "Boys", "Pass rate %"]):
     col.metric(tr(key), over[key])
 
-section = st.radio(tr("Section"), ["Highlights", "General", "Subjects", "Gender", "History", "Candidates", "Reports"], horizontal=True, format_func=tr)
+st.subheader(f"{ICONS[section]} {tr(section)}")
 if section == "Highlights":
     for text in stats.findings(d):
         st.markdown("- " + tr(text))
