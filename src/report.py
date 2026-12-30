@@ -14,6 +14,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, Image, PageBreak, Spacer, KeepTogether
 from src import brand, stats
 from src.core import LEVELS
+from src.lang import LANG, tr, trdf
 
 hx = lambda c: colors.HexColor(c)
 
@@ -21,7 +22,7 @@ def excel(sheets):
     buf = BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as w:
         for name, df in sheets.items():
-            df.to_excel(w, sheet_name=name, index=False)
+            trdf(df).to_excel(w, sheet_name=tr(name)[:31], index=False)
     return buf.getvalue()
 
 def image(name, width):
@@ -30,7 +31,7 @@ def image(name, width):
     return Image(BytesIO(data), width=width, height=width * h / w)
 
 def table(df):
-    return Table([list(df.columns)] + df.astype(str).values.tolist(), repeatRows=1, style=[
+    return Table([[tr(x) for x in row] for row in [list(df.columns)] + df.astype(str).values.tolist()], repeatRows=1, style=[
         ("GRID", (0, 0), (-1, -1), 0.4, colors.lightgrey), ("FONTSIZE", (0, 0), (-1, -1), 7.5),
         ("BACKGROUND", (0, 0), (-1, 0), hx(brand.MAROON)), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, hx("#F7F1E3")])])
@@ -38,12 +39,12 @@ def table(df):
 def legend(d, items, x, y):
     key = Legend()
     key.x, key.y, key.fontSize, key.columnMaximum, key.alignment = x, y, 7.5, 8, "right"
-    key.colorNamePairs = [(hx(c), t) for c, t in items]
+    key.colorNamePairs = [(hx(c), t) for c, t in [(c, tr(t)) for c, t in items]]
     d.add(key)
 
 def pie(title, labels, values):
     d, chart = Drawing(265, 150), Pie()
-    d.add(String(0, 138, title, fontSize=9, fillColor=hx(brand.MAROON)))
+    d.add(String(0, 138, tr(title), fontSize=9, fillColor=hx(brand.MAROON)))
     keep = [(k, int(v)) for k, v in zip(labels, values) if v > 0]
     if keep:
         chart.x, chart.y, chart.width, chart.height = 5, 10, 115, 115
@@ -71,12 +72,13 @@ def bars(names, series, stacked=False):
         legend(d, [(c, label) for label, _, c in series], 485, 180)
     return d
 
-def pdf(title, d, school, year):
+def pdf(title, d, school, year, lang="en"):
+    LANG.set(lang)
     st = getSampleStyleSheet()
     st["Heading1"].textColor = st["Heading2"].textColor = hx(brand.MAROON)
     st["Heading1"].keepWithNext = 1  # no heading left alone at the foot of a page
     st["BodyText"].fontSize, st["BodyText"].leading = 10, 14
-    P = lambda text, s="BodyText": Paragraph(escape(str(text)), st[s])
+    P = lambda text, s="BodyText": Paragraph(escape(tr(str(text))), st[s])
     level = d["level"]
     grades, passing = LEVELS[level]["grades"], LEVELS[level]["passing"]
     over, res, subs, g = stats.overview(d), stats.results(d), stats.subject_table(d), stats.gender_subjects(d)
@@ -163,8 +165,8 @@ def pdf(title, d, school, year):
         c.setStrokeColor(hx(brand.GOLD))
         c.line(30, 42, 565, 42)
         c.setFont("Helvetica", 8)
-        c.drawString(30, 30, "ShuleMetrics | A ZANDA GROUP product")
-        c.drawRightString(565, 30, f"Page {doc.page}")
+        c.drawString(30, 30, tr("ShuleMetrics | A ZANDA GROUP product"))
+        c.drawRightString(565, 30, tr(f"Page {doc.page}"))
         c.drawString(30, 18, getattr(brand, "CONTACT", ""))
 
     buf = BytesIO()
