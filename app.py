@@ -22,12 +22,16 @@ analysis, and downloadable reports. Free, with no account.</div></div>""", unsaf
 def available(level, centre):
     return years_available(level, centre)
 
-@st.cache_data(ttl=3600, show_spinner="Getting results...")
+@st.cache_data(ttl=3600, max_entries=50, show_spinner="Getting results...")
 def load(level, centre, year):
     return parse(level, fetch(level, centre, year))
 
 def show(fig, where=st):
-    where.plotly_chart(fig, use_container_width=True)
+    fig.update_layout(dragmode=False)
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
+    where.plotly_chart(fig, use_container_width=True,
+                       config={"displayModeBar": False, "doubleClick": False, "scrollZoom": False})
 
 @st.cache_data(ttl=86400, show_spinner="Loading the school list...")
 def listing(url):
@@ -111,20 +115,20 @@ grades = LEVELS[level]["grades"]
 for col, key in zip(st.columns(5), ["Listed", "Graded", "Girls", "Boys", "Pass rate %"]):
     col.metric(key, over[key])
 
-tabs = st.tabs(["Highlights", "General", "Subjects", "Gender", "History", "Candidates", "Reports"])
-with tabs[0]:
+section = st.radio("Section", ["Highlights", "General", "Subjects", "Gender", "History", "Candidates", "Reports"], horizontal=True)
+if section == "Highlights":
     for text in stats.findings(d):
         st.markdown("- " + text)
     l, r = st.columns(2)
     show(charts.donut(res.Result, res.Candidates, "Overall results"), l)
     show(charts.donut(grades, subs[grades].sum().values, "All subject grades"), r)
-with tabs[1]:
+if section == "General":
     show(charts.style(px.bar(res, x="Result", y="Candidates", color="Result", text="Candidates",
                              color_discrete_map=brand.COLOURS, title="Candidates by overall result")))
     show(charts.style(px.funnel(res, x="Candidates", y="Result", title="Results from best to worst")))
     st.dataframe(res, hide_index=True)
     st.caption(f"Pass means: {', '.join(LEVELS[level]['passing'])}. NECTA: {d['score']}")
-with tabs[2]:
+if section == "Subjects":
     show(charts.ranking(subs, "pass_pct", "Subject ranking by pass rate (%)"))
     show(charts.ranking(subs, "A_B_pct", "Share of A and B grades (%)", brand.GOLD))
     show(charts.stacked(subs, level))
@@ -135,7 +139,7 @@ with tabs[2]:
     row = subs[subs.subject == chosen].iloc[0]
     show(charts.donut(grades, [row[x] for x in grades], f"{chosen}: grades"))
     st.dataframe(subs, hide_index=True)
-with tabs[3]:
+if section == "Gender":
     l, r = st.columns(2)
     show(charts.donut(["Girls", "Boys"], [over["Girls"], over["Boys"]], "Candidates by sex"), l)
     show(charts.by_sex_bars(pct, level), r)
@@ -152,7 +156,7 @@ with tabs[3]:
         show(charts.gap(gender))
         st.dataframe(gender, hide_index=True)
         st.caption("A small p_adjusted suggests a difference unlikely to be chance. It does not explain the cause.")
-with tabs[4]:
+if section == "History":
     if len(years) < 2:
         st.info("NECTA has only one year for this school here.")
     elif st.button("Compare years"):
@@ -176,20 +180,24 @@ with tabs[4]:
                                      color_discrete_map=brand.COLOURS, title="Result mix by year (%)")))
             show(charts.style(px.line(pd.concat(per_subject), x="Year", y="pass_pct", color="subject",
                                       markers=True, title="Subject pass rate by year (%)")))
-with tabs[5]:
+if section == "Candidates":
     points = d["candidates"].dropna(subset=["points"])
     if points.empty:
         st.info("This level has no points; see the General tab.")
     else:
         show(charts.style(px.histogram(points, x="points", title="Aggregate points (lower is better)")))
-with tabs[6]:
+if section == "Reports":
     sheets = {"Summary": pd.DataFrame([over]), "Findings": pd.DataFrame({"Finding": stats.findings(d)}),
               "Results": res, "Subjects": subs, "Gender results": pct,
               "Candidates": d["candidates"][["sex", "result", "points"]].sample(frac=1)}
     if not gender.empty:
         sheets["Gender subjects"] = gender
     name = f"ShuleMetrics_{level}_{centre}_{year}"
-    st.download_button("Download Excel report", report.excel(sheets), name + ".xlsx")
-    st.download_button("Download PDF report", report.pdf("ShuleMetrics report", d, d["school"], year),
-                       name + ".pdf", "application/pdf")
+    if st.button("Prepare reports"):
+        st.session_state.files = (name, report.excel(sheets),
+                                  report.pdf("ShuleMetrics report", d, d["school"], year))
+    files = st.session_state.get("files")
+    if files and files[0] == name:
+        st.download_button("Download Excel report", files[1], name + ".xlsx")
+        st.download_button("Download PDF report", files[2], name + ".pdf", "application/pdf")
 footer()
