@@ -4,7 +4,7 @@ from src.brand import COLOURS, MAROON
 from src.core import LEVELS
 
 def style(fig):
-    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title_font_color=MAROON)
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title_font_color="#B8862B")
     return fig
 
 def donut(labels, values, title):

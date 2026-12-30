@@ -156,8 +156,7 @@ def pdf(title, d, school, year):
               P(f"• Give first attention to: {', '.join(low)}."),
               P(f"• Share teaching practice from {best.subject} with other subject teams."),
               P("• Review these results with subject teachers and set measurable targets for the next examination."),
-              Spacer(1, 30), P("Prepared by: ______________________   Date: ______________"), Spacer(1, 18),
-              P("Head of School: ___________________   Signature: __________"), Spacer(1, 18),
+              Spacer(1, 24), P("Prepared by ZANDA GROUP through ShuleMetrics."),
               P(f"Source: NECTA. Generated {date.today():%d %B %Y}. ShuleMetrics is not affiliated with NECTA.")])]
 
     def page(c, doc):
