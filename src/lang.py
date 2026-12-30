@@ -16,6 +16,7 @@ Choose a district|Chagua wilaya
 School name (type to search)|Jina la shule (andika kutafuta)
 Start typing the school name|Anza kuandika jina la shule
 Analyse|Changanua
+New search|Utafutaji mpya
 Results year|Mwaka wa matokeo
 Section|Sehemu
 Highlights|Mambo muhimu
