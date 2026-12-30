@@ -9,14 +9,16 @@ st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide", i
 st.markdown(theme.css(), unsafe_allow_html=True)
 ICONS = {"Highlights": "⭐", "General": "📊", "Subjects": "📚", "Gender": "👥", "History": "📈",
          "Candidates": "🎓", "Reports": "📄"}
-language = st.sidebar.radio("Language / Lugha", ["English", "Kiswahili"])
+language = st.radio("Language / Lugha", ["English", "Kiswahili"], horizontal=True)
 LANG.set("sw" if language == "Kiswahili" else "en")
-section = st.sidebar.radio(tr("Section"), list(ICONS), format_func=lambda x: f"{ICONS[x]}  {tr(x)}")
-if st.session_state.setdefault("choice", (language, section)) != (language, section):
-    st.session_state.choice = (language, section)
-    st.session_state.taps = st.session_state.get("taps", 0) + 1
-with st.sidebar:
-    theme.close_sidebar(st.session_state.get("taps", 0))
+analysed = "query" in st.session_state
+if analysed:
+    section = st.sidebar.radio(tr("Section"), list(ICONS), format_func=lambda x: f"{ICONS[x]}  {tr(x)}")
+    if st.session_state.setdefault("choice", section) != section:
+        st.session_state.choice = section
+        st.session_state.taps = st.session_state.get("taps", 0) + 1
+    with st.sidebar:
+        theme.close_sidebar(st.session_state.get("taps", 0))
 st.markdown("""<style>.hero, .logobox {background:#fff !important; color:#2B2B2E !important; color-scheme:only light;
 border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.15);} .hero div {color:#2B2B2E;}
 .logobox {display:inline-block; padding:8px;}
@@ -24,10 +26,6 @@ border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.15);} .hero div {color:#2B
 div[data-testid="stMetric"] {background:rgba(201,160,78,.16) !important;}
 button[data-baseweb="tab"][aria-selected="true"] {color:#C9A04E !important;}
 div[data-baseweb="tab-highlight"] {background:#C9A04E !important;}</style>""", unsafe_allow_html=True)
-st.markdown(f"""<div class="hero"><img src="{brand.uri(brand.logo('shulemetrics_logo.png'))}">
-<h3>{tr('Turning NECTA results into clear school insights')}</h3>
-<div>{tr("Choose an examination level, then find your school by its name or centre number. Get charts, subject and gender analysis, and reports in English or Kiswahili. Free, with no account.")}</div></div>""", unsafe_allow_html=True)
-
 @st.cache_data(ttl=3600, show_spinner="Checking NECTA for available years...")
 def available(level, centre):
     return years_available(level, centre)
@@ -57,35 +55,6 @@ def first_list(level):
             pass
     raise ValueError("NECTA's school list could not be reached")
 
-level = st.selectbox(tr("Examination level"), list(LEVELS))
-mode = st.radio(tr("Search by"), ["School name", "Centre number"], horizontal=True, format_func=tr)
-centre = ""
-if mode == "Centre number":
-    centre = st.text_input(tr("Centre number"), placeholder="PS1106018" if primary(level) else "S0101")
-else:
-    try:
-        schools, areas = listing(first_list(level))
-        for step, label in enumerate(["Region", "District"]):
-            if schools or not areas:
-                break
-            pick = st.selectbox(tr(label), list(areas), index=None, placeholder=tr(f"Choose a {label.lower()}"),
-                                key=f"{level}{step}")
-            if not pick:
-                areas = {}
-                break
-            schools, areas = listing(areas[pick])
-        if schools:
-            name = st.selectbox(tr("School name (type to search)"), sorted(schools), index=None,
-                                placeholder=tr("Start typing the school name"), key=f"{level}school")
-            centre = schools.get(name, "")
-    except Exception as error:
-        st.warning(tr(f"School names are unavailable right now ({error}). Use the centre number."))
-if st.button(tr("Analyse")):
-    if centre.strip():
-        st.session_state.query = (level, centre.strip().upper())
-    else:
-        st.info(tr("Choose a school or enter its centre number first."))
-
 def footer():
     st.divider()
     left, right = st.columns([1, 5])
@@ -94,9 +63,47 @@ def footer():
     right.caption(tr("ShuleMetrics is a product of ZANDA GROUP.  \nData source: NECTA.  \nNot affiliated with NECTA."))
     right.markdown(tr(f"**Contact us:** {getattr(brand, 'CONTACT', '')}"))
 
-if "query" not in st.session_state:
+if not analysed:
+    st.markdown(f"""<div class="hero"><img src="{brand.uri(brand.logo('shulemetrics_logo.png'))}">
+    <h3>{tr('Turning NECTA results into clear school insights')}</h3>
+    <div>{tr("Choose an examination level, then find your school by its name or centre number. Get charts, subject and gender analysis, and reports in English or Kiswahili. Free, with no account.")}</div></div>""", unsafe_allow_html=True)
+
+    level = st.selectbox(tr("Examination level"), list(LEVELS))
+    mode = st.radio(tr("Search by"), ["School name", "Centre number"], horizontal=True, format_func=tr)
+    centre = ""
+    if mode == "Centre number":
+        centre = st.text_input(tr("Centre number"), placeholder="PS1106018" if primary(level) else "S0101")
+    else:
+        try:
+            schools, areas = listing(first_list(level))
+            for step, label in enumerate(["Region", "District"]):
+                if schools or not areas:
+                    break
+                pick = st.selectbox(tr(label), list(areas), index=None, placeholder=tr(f"Choose a {label.lower()}"),
+                                    key=f"{level}{step}")
+                if not pick:
+                    areas = {}
+                    break
+                schools, areas = listing(areas[pick])
+            if schools:
+                name = st.selectbox(tr("School name (type to search)"), sorted(schools), index=None,
+                                    placeholder=tr("Start typing the school name"), key=f"{level}school")
+                centre = schools.get(name, "")
+        except Exception as error:
+            st.warning(tr(f"School names are unavailable right now ({error}). Use the centre number."))
+    if st.button(tr("Analyse")):
+        if centre.strip():
+            st.session_state.query = (level, centre.strip().upper())
+            st.rerun()
+        else:
+            st.info(tr("Choose a school or enter its centre number first."))
     footer()
     st.stop()
+
+if st.button("⬅ " + tr("New search")):
+    for key in ("query", "choice", "files"):
+        st.session_state.pop(key, None)
+    st.rerun()
 level, centre = st.session_state.query
 try:
     years = available(level, centre)
@@ -113,19 +120,18 @@ st.header(d["school"])
 problems, notes = stats.validate(d)
 for text in problems:
     st.warning(tr("Does not match NECTA: ") + " " + text)
-if not problems and d["official"]:
+if section == "Highlights" and not problems and d["official"]:
     st.success(tr("Overall results match NECTA's summary."))
-for text in notes:
+for text in (notes if section == "Highlights" else []):
     st.caption(tr(text))
 
 over, res, gender = stats.overview(d), stats.results(d), stats.gender_subjects(d)
 counts, pct = stats.by_sex(d)
 grades = LEVELS[level]["grades"]
-for col, key in zip(st.columns(5), ["Listed", "Graded", "Girls", "Boys", "Pass rate %"]):
-    col.metric(tr(key), over[key])
-
 st.subheader(f"{ICONS[section]} {tr(section)}")
 if section == "Highlights":
+    for col, key in zip(st.columns(5), ["Listed", "Graded", "Girls", "Boys", "Pass rate %"]):
+        col.metric(tr(key), over[key])
     for text in stats.findings(d):
         st.markdown("- " + tr(text))
     l, r = st.columns(2)
