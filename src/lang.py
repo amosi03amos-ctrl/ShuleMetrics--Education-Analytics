@@ -19,6 +19,24 @@ Analyse|Changanua
 New search|Utafutaji mpya
 Results year|Mwaka wa matokeo
 Section|Sehemu
+Compare|Linganisha
+School|Shule
+Number of schools|Idadi ya shule
+Compare up to 4 schools of the same level. School 1 is the school you analysed.|Linganisha hadi shule 4 za ngazi moja. Shule ya 1 ni ile uliyochanganua.
+Choose at least one more school to compare.|Chagua angalau shule moja zaidi ya kulinganisha.
+Ranking by pass rate|Mpangilio kwa ufaulu
+A school with fewer than 30 graded candidates can rank high or low by chance.|Shule yenye watahiniwa chini ya 30 inaweza kuwa juu au chini kwa bahati tu.
+NECTA score: for CSEE and ACSEE a lower GPA is better; for PSLE and SFNA a higher average is better.|Alama ya NECTA: kwa CSEE na ACSEE GPA ndogo ni bora; kwa PSLE na SFNA wastani mkubwa ni bora.
+Pass rate by school (%)|Ufaulu kwa shule (%)
+Overall results by school (%)|Matokeo ya jumla kwa shule (%)
+Pass rate of girls and boys by school (%)|Ufaulu wa wasichana na wavulana kwa shule (%)
+These schools have no subject in common.|Shule hizi hazina somo linalofanana.
+Subject pass rate by school (%)|Ufaulu wa somo kwa shule (%)
+Heatmap: subject pass rate (%), green is higher|Ufaulu wa somo (%), kijani ni juu zaidi
+Best school in each shared subject|Shule bora katika kila somo linalofanana
+Rank|Nafasi
+A and B grades %|Alama A na B %
+NECTA score|Alama ya NECTA
 Highlights|Mambo muhimu
 General|Jumla
 Subjects|Masomo
