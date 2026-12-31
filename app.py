@@ -1,3 +1,4 @@
+import re
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -7,13 +8,13 @@ from src.lang import LANG, tr, trdf, trfig
 
 st.set_page_config(page_title="ShuleMetrics", page_icon="🎓", layout="wide", initial_sidebar_state="auto")
 st.markdown(theme.css(), unsafe_allow_html=True)
-ICONS = {"Highlights": "⭐", "General": "📊", "Subjects": "📚", "Gender": "👥", "History": "📈",
+ICONS = {"Highlights": "⭐", "General": "📊", "Subjects": "📚", "Gender": "👥", "Compare": "⚖️", "History": "📈",
          "Candidates": "🎓", "Reports": "📄"}
 language = st.radio("Language / Lugha", ["English", "Kiswahili"], horizontal=True)
 LANG.set("sw" if language == "Kiswahili" else "en")
 analysed = "query" in st.session_state
 if analysed:
-    section = st.sidebar.radio(tr("Section"), list(ICONS), format_func=lambda x: f"{ICONS[x]}  {tr(x)}")
+    section = st.sidebar.radio(tr("Section"), list(ICONS), key="section", format_func=lambda x: f"{ICONS[x]}  {tr(x)}")
     if st.session_state.setdefault("choice", section) != section:
         st.session_state.choice = section
         st.session_state.taps = st.session_state.get("taps", 0) + 1
@@ -54,6 +55,36 @@ def first_list(level):
         except ValueError:
             pass
     raise ValueError("NECTA's school list could not be reached")
+
+def score_value(text):
+    hit = re.search(r"(\d+(?:\.\d+)?)", str(text).split(":")[-1])
+    return float(hit.group(1)) if hit else None
+
+def pick_school(level, key):
+    """Choose a school by name or number. Returns a centre number or empty text."""
+    mode = st.radio(tr("Search by"), ["School name", "Centre number"], horizontal=True, format_func=tr, key=f"m{key}")
+    if mode == "Centre number":
+        return st.text_input(tr("Centre number"), key=f"c{key}", placeholder="PS1106018" if primary(level) else "S0101").strip().upper()
+    try:
+        schools, areas = listing(first_list(level))
+        for step, label in enumerate(["Region", "District"]):
+            if schools or not areas:
+                break
+            pick = st.selectbox(tr(label), list(areas), index=None, placeholder=tr(f"Choose a {label.lower()}"), key=f"r{key}{step}")
+            if not pick:
+                return ""
+            schools, areas = listing(areas[pick])
+        if schools:
+            name = st.selectbox(tr("School name (type to search)"), sorted(schools), index=None,
+                                placeholder=tr("Start typing the school name"), key=f"s{key}")
+            return schools.get(name, "")
+    except Exception as error:
+        st.warning(tr(f"School names are unavailable right now ({error}). Use the centre number."))
+    return ""
+
+def rate(c, sex, level):
+    sat = c[c.result.isin(LEVELS[level]["results"]) & (c.sex == sex)]
+    return round(100 * sat.result.isin(LEVELS[level]["passing"]).mean(), 1) if len(sat) else None
 
 def footer():
     st.divider()
@@ -129,6 +160,70 @@ over, res, gender = stats.overview(d), stats.results(d), stats.gender_subjects(d
 counts, pct = stats.by_sex(d)
 grades = LEVELS[level]["grades"]
 st.subheader(f"{ICONS[section]} {tr(section)}")
+if section == "Compare":
+    st.caption(tr("Compare up to 4 schools of the same level. School 1 is the school you analysed."))
+    count = st.radio(tr("Number of schools"), [2, 3, 4], horizontal=True)
+    picks = [(centre, year)]
+    for i in range(1, count):
+        st.markdown(f"**{tr('School')} {i + 1}**")
+        other = pick_school(level, i)
+        if other:
+            try:
+                other_year = st.selectbox(tr("Results year"), available(level, other), key=f"y{i}")
+                picks.append((other, other_year))
+            except Exception as error:
+                st.warning(tr(f"Could not load results: {error}"))
+    loaded = []
+    for c_, y_ in picks:
+        try:
+            loaded.append((len(loaded) + 1, y_, load(level, c_, y_)))
+        except Exception as error:
+            st.warning(tr(f"Could not load results: {error}"))
+    if len(loaded) < 2:
+        st.info(tr("Choose at least one more school to compare."))
+    else:
+        rows, mix, subj, sexes = [], [], [], []
+        for n_, y_, d_ in loaded:
+            label = f"{n_}. {re.sub(r'^[A-Z]{1,2}\\d+\\s*-?\\s*', '', d_['school']).strip()[:24]} ({y_})"
+            o_, t_ = stats.overview(d_), stats.subject_table(d_)
+            ab = 100 * t_[["A", "B"]].sum().sum() / t_.n.sum() if len(t_) else 0
+            rows.append({"School": label, "Year": y_, "Listed": o_["Listed"], "Graded": o_["Graded"],
+                         "Girls": o_["Girls"], "Boys": o_["Boys"], "Pass rate %": o_["Pass rate %"],
+                         "A and B grades %": round(ab, 1), "NECTA score": d_["score"]})
+            mix.append(stats.results(d_).assign(School=label))
+            subj.append(t_[["subject", "pass_pct"]].assign(School=label))
+            for sx, nm in (("F", "Girls"), ("M", "Boys")):
+                r_ = rate(d_["candidates"], sx, level)
+                if r_ is not None:
+                    sexes.append({"School": label, "Group": nm, "Pass rate %": r_})
+        table = pd.DataFrame(rows).sort_values("Pass rate %", ascending=False)
+        table.insert(0, "Rank", range(1, len(table) + 1))
+        st.subheader(tr("Ranking by pass rate"))
+        st.dataframe(trdf(table), hide_index=True)
+        if table.Graded.min() < 30:
+            st.caption(tr("A school with fewer than 30 graded candidates can rank high or low by chance."))
+        st.caption(tr("NECTA score: for CSEE and ACSEE a lower GPA is better; for PSLE and SFNA a higher average is better."))
+        show(px.bar(table, x="School", y="Pass rate %", color="School", text="Pass rate %", title="Pass rate by school (%)"))
+        show(px.bar(pd.concat(mix), x="School", y="Percent", color="Result", color_discrete_map=brand.COLOURS,
+                    title="Overall results by school (%)"))
+        if sexes:
+            show(px.bar(pd.DataFrame(sexes), x="School", y="Pass rate %", color="Group", barmode="group",
+                        color_discrete_map=brand.COLOURS, title="Pass rate of girls and boys by school (%)"))
+        allsub = pd.concat(subj)
+        shared = allsub.groupby("subject").School.nunique()
+        allsub = allsub[allsub.subject.isin(shared[shared >= 2].index)]
+        if allsub.empty:
+            st.info(tr("These schools have no subject in common."))
+        else:
+            show(px.bar(allsub, x="subject", y="pass_pct", color="School", barmode="group",
+                        title="Subject pass rate by school (%)", labels={"pass_pct": "Pass rate %"}))
+            grid = allsub.pivot(index="subject", columns="School", values="pass_pct")
+            show(px.imshow(grid, text_auto=".0f", aspect="auto", color_continuous_scale=["#A50F15", "#F2C94C", "#1B7F3B"],
+                           title="Heatmap: subject pass rate (%), green is higher"))
+            best = allsub.loc[allsub.groupby("subject").pass_pct.idxmax()]
+            st.markdown("**" + tr("Best school in each shared subject") + "**")
+            st.dataframe(trdf(best[["subject", "School", "pass_pct"]]), hide_index=True)
+
 if section == "Highlights":
     for col, key in zip(st.columns(5), ["Listed", "Graded", "Girls", "Boys", "Pass rate %"]):
         col.metric(tr(key), over[key])
